@@ -58,6 +58,36 @@ const nav = [
   ["/personal-life", "Life & legacy"],
 ];
 
+type IconName = "arrow-up-right" | "arrow-up" | "arrow-left" | "arrow-right" | "plus" | "minus" | "close" | "check";
+
+function Icon({ name, className }: { name: IconName; className?: string }) {
+  const paths: Record<IconName, React.ReactNode> = {
+    "arrow-up-right": <path d="M7 17 17 7M8 7h9v9" />,
+    "arrow-up": <path d="M12 19V5m-7 7 7-7 7 7" />,
+    "arrow-left": <path d="M19 12H5m7-7-7 7 7 7" />,
+    "arrow-right": <path d="M5 12h14m-7-7 7 7-7 7" />,
+    plus: <path d="M12 5v14M5 12h14" />,
+    minus: <path d="M5 12h14" />,
+    close: <path d="m6 6 12 12M18 6 6 18" />,
+    check: <path d="m5 12 4 4L19 6" />,
+  };
+  return (
+    <svg
+      className={`icon${className ? ` ${className}` : ""}`}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {paths[name]}
+    </svg>
+  );
+}
+
 function Header() {
   const [open, setOpen] = useState(false);
   const location = useLocation();
@@ -69,7 +99,7 @@ function Header() {
       </Link>
       <nav className="desktop-nav" aria-label="Primary navigation">
         {nav.map(([to, label]) => <NavLink key={to} to={to}>{label}</NavLink>)}
-        <NavLink className="contact-link" to="/contact">Contact ↗</NavLink>
+        <NavLink className="contact-link" to="/contact">Contact <Icon name="arrow-up-right" /></NavLink>
       </nav>
       <button className="menu-button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="mobile-menu">
         <span>{open ? "Close" : "Menu"}</span><i aria-hidden="true" />
@@ -95,7 +125,7 @@ function Footer() {
         <Link to="/gallery">Gallery</Link>
         <Link to="/reviews-and-tributes">Tributes</Link>
         <Link to="/contact">Contact</Link>
-        <button onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>Back to top ↑</button>
+        <button onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>Back to top <Icon name="arrow-up" /></button>
       </nav>
     </footer>
   );
@@ -108,7 +138,9 @@ export function SiteLayout() {
     document.documentElement.scrollTop = 0;
     let observer: IntersectionObserver | undefined;
     const frame = window.requestAnimationFrame(() => {
-      const sections = Array.from(document.querySelectorAll<HTMLElement>("main > section"));
+      const sections = pathname === "/gallery"
+        ? []
+        : Array.from(document.querySelectorAll<HTMLElement>("main > section"));
       sections.forEach((section, index) => {
         section.classList.add("motion-section");
         section.style.setProperty("--reveal-delay", `${Math.min(index * 35, 140)}ms`);
@@ -145,7 +177,7 @@ function Eyebrow({ children }: { children: React.ReactNode }) {
 }
 
 function ArrowLink({ to, children }: { to: string; children: React.ReactNode }) {
-  return <Link className="arrow-link" to={to}>{children}<span>↗</span></Link>;
+  return <Link className="arrow-link" to={to}>{children}<Icon name="arrow-up-right" className="arrow-link-icon" /></Link>;
 }
 
 function PageIntro({ eyebrow, title, deck }: { eyebrow: string; title: string; deck?: string }) {
@@ -246,7 +278,35 @@ export function ResearchPage() {
       <section className="research-record"><Eyebrow>Research & industry experience</Eyebrow><div><article><h3>Research Assistant — Australian Research Council (ARC) DECRA Project</h3><p>Project reference: PG106969.<br />University of South Australia (now Adelaide University).</p></article><article><h3>2024 — Bring Your Bills Day Program Evaluation</h3><p>South East Community Links, Dandenong, Victoria, Australia.</p></article></div></section>
       <section className="engagement">
         <Eyebrow>Academic engagement</Eyebrow><h2>Conferences, teaching & peer review.</h2>
-        <div className="conference-years">{["2026", "2025", "2024"].map(year => <div key={year}><button onClick={() => setOpenYear(openYear === year ? "" : year)} aria-expanded={openYear === year}><span>{year}</span><i>{openYear === year ? "−" : "+"}</i></button><div className={`conference-panel ${openYear === year ? "open" : ""}`}>{conferences.filter(x => x[0] === year).map(x => <article key={x[1]}><h3>{x[1]}</h3><p>{x[2]}</p></article>)}</div></div>)}</div>
+        <div className="conference-years">
+          {["2026", "2025", "2024"].map(year => {
+            const isOpen = openYear === year;
+            const panelId = `conference-panel-${year}`;
+            return (
+              <div key={year}>
+                <button
+                  type="button"
+                  onClick={() => setOpenYear(isOpen ? "" : year)}
+                  aria-expanded={isOpen}
+                  aria-controls={panelId}
+                >
+                  <span>{year}</span>
+                  <Icon name={isOpen ? "minus" : "plus"} className="conference-toggle-icon" />
+                </button>
+                <div id={panelId} className={`conference-panel ${isOpen ? "open" : ""}`} aria-hidden={!isOpen}>
+                  <div className="conference-panel-content">
+                    {conferences.filter(x => x[0] === year).map(([, title, description]) => (
+                      <article key={title}>
+                        <h3>{title}</h3>
+                        <p>{description}</p>
+                      </article>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </section>
       <section className="scholarship-grid">
         <div><Eyebrow>Academic teaching</Eyebrow><h3>Guest Lecturer — Advocacy and Social Justice (EDU40004)</h3><p>Swinburne University of Technology, Australia.</p></div>
@@ -293,8 +353,48 @@ export function GalleryPage() {
     <>
       <PageIntro eyebrow="The visual archive" title="Moments, milestones & memories." deck="A curated record of academic, professional and personal chapters." />
       <section className="gallery-toolbar"><div role="group" aria-label="Filter gallery">{(["All", "Portraits", "Scholarship", "Recognition", "Life"] as GalleryCategory[]).map(item => <button className={category === item ? "active" : ""} onClick={() => selectCategory(item)} key={item}>{item}</button>)}</div><p><strong>{String(filteredImages.length).padStart(2, "0")}</strong> photographs</p></section>
-      <section className="gallery-grid">{filteredImages.map((image, i) => <button key={image.src} onClick={() => setActive(i)}><span className="gallery-image-wrap"><img src={image.src} alt={image.alt} loading={i > 1 ? "lazy" : "eager"} /><i>View</i></span><span>{String(i + 1).padStart(2, "0")} / {image.caption}</span></button>)}</section>
-      {active !== null && <div className="lightbox" role="dialog" aria-modal="true" aria-label="Gallery image viewer"><button className="lightbox-close" onClick={() => setActive(null)}>Close ×</button><button className="lightbox-prev" onClick={() => setActive((active - 1 + filteredImages.length) % filteredImages.length)} aria-label="Previous image">←</button><figure><img src={filteredImages[active].src} alt={filteredImages[active].alt} /><figcaption>{filteredImages[active].caption} · {active + 1} of {filteredImages.length}</figcaption></figure><button className="lightbox-next" onClick={() => setActive((active + 1) % filteredImages.length)} aria-label="Next image">→</button></div>}
+      <section className="gallery-grid">
+        {filteredImages.map((image, i) => (
+          <button key={image.src} onClick={() => setActive(i)}>
+            <span className="gallery-image-wrap">
+              <img
+                src={image.src}
+                alt={image.alt}
+                loading="eager"
+                decoding="async"
+                fetchPriority={i === 0 ? "high" : "auto"}
+              />
+              <i>View</i>
+            </span>
+            <span>{String(i + 1).padStart(2, "0")} / {image.caption}</span>
+          </button>
+        ))}
+      </section>
+      {active !== null && (
+        <div className="lightbox" role="dialog" aria-modal="true" aria-label="Gallery image viewer">
+          <button className="lightbox-close" onClick={() => setActive(null)} aria-label="Close image viewer">
+            Close <Icon name="close" />
+          </button>
+          <button
+            className="lightbox-prev"
+            onClick={() => setActive((active - 1 + filteredImages.length) % filteredImages.length)}
+            aria-label="Previous image"
+          >
+            <Icon name="arrow-left" />
+          </button>
+          <figure>
+            <img src={filteredImages[active].src} alt={filteredImages[active].alt} decoding="async" />
+            <figcaption>{filteredImages[active].caption} · {active + 1} of {filteredImages.length}</figcaption>
+          </figure>
+          <button
+            className="lightbox-next"
+            onClick={() => setActive((active + 1) % filteredImages.length)}
+            aria-label="Next image"
+          >
+            <Icon name="arrow-right" />
+          </button>
+        </div>
+      )}
     </>
   );
 }
@@ -332,7 +432,9 @@ export function ContactPage() {
         <form onSubmit={submit} noValidate>
           {["name", "email", "subject"].map(field => <label key={field}><span>{field}</span><input type={field === "email" ? "email" : "text"} name={field} aria-invalid={!!errors[field]} />{errors[field] && <small>{errors[field]}</small>}</label>)}
           <label><span>Message</span><textarea name="message" rows={6} aria-invalid={!!errors.message} />{errors.message && <small>{errors.message}</small>}</label>
-          <button disabled={status === "optimistic"}>{status === "optimistic" ? "Enquiry prepared ✓" : "Send enquiry ↗"}</button>
+          <button disabled={status === "optimistic"}>
+            {status === "optimistic" ? <>Enquiry prepared <Icon name="check" /></> : <>Send enquiry <Icon name="arrow-up-right" /></>}
+          </button>
           {status === "optimistic" && <p className="form-status optimistic" role="status">Your enquiry has been prepared locally. Checking delivery availability…</p>}
           {status === "unavailable" && <p className="form-status" role="status">Message delivery is not yet configured. Your enquiry was not sent.</p>}
         </form>
